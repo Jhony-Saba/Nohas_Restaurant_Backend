@@ -1,0 +1,212 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ==========================
+// ENUMS
+// ==========================
+
+enum UserRole {
+  ADMIN
+  MANAGER
+  STAFF
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PREPARING
+  READY
+  COMPLETED
+  CANCELLED
+}
+
+enum StockTransactionType {
+  PURCHASE
+  CONSUMPTION
+  ADJUSTMENT
+  WASTE
+}
+
+// ==========================
+// USERS
+// ==========================
+
+model User {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  email     String   @unique
+  password  String
+  role      UserRole @default(STAFF)
+
+  orders    Order[]  @relation("ManagedOrders")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("users")
+}
+
+// ==========================
+// CUSTOMERS
+// ==========================
+
+model Customer {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  phone     String   @unique
+  email     String?
+  address   String?
+
+  orders    Order[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("customers")
+}
+
+
+// ==========================
+// CATEGORIES
+// ==========================
+
+model Category {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String    @unique
+  description String?
+
+  products    Product[]
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("categories")
+}
+
+
+// ==========================
+// PRODUCTS
+// ==========================
+
+model Product {
+  id          String      @id @default(uuid()) @db.Uuid
+  name        String
+  description String?
+  price       Decimal     @db.Decimal(10, 2)
+  image       String?
+  isAvailable Boolean     @default(true)
+
+  categoryId  String      @db.Uuid
+  category    Category    @relation(fields: [categoryId], references: [id])
+
+  orderItems  OrderItem[]
+
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([categoryId])
+  @@map("products")
+}
+
+// ==========================
+// ORDERS
+// ==========================
+
+model Order {
+  id         String      @id @default(uuid()) @db.Uuid
+
+  customerId String      @db.Uuid
+  customer   Customer    @relation(fields: [customerId], references: [id])
+
+  userId     String?     @db.Uuid
+  managedBy  User?       @relation("ManagedOrders", fields: [userId], references: [id])
+
+  totalPrice Decimal     @db.Decimal(10, 2)
+  status     OrderStatus @default(PENDING)
+
+  items      OrderItem[]
+
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  @@index([customerId])
+  @@index([userId])
+  @@index([status])
+  @@map("orders")
+}
+
+// ==========================
+// ORDER ITEMS
+// ==========================
+
+model OrderItem {
+  id        String   @id @default(uuid()) @db.Uuid
+
+  orderId   String   @db.Uuid
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  productId String   @db.Uuid
+  product   Product  @relation(fields: [productId], references: [id])
+
+  quantity  Int
+  unitPrice Decimal  @db.Decimal(10, 2)
+
+  createdAt DateTime @default(now())
+
+  @@index([orderId])
+  @@index([productId])
+  @@map("order_items")
+}
+
+// ==========================
+// INGREDIENTS
+// ==========================
+
+model Ingredient {
+  id           String             @id @default(uuid()) @db.Uuid
+  name         String             @unique
+  quantity     Decimal            @default(0) @db.Decimal(10, 3)
+  unit         String
+  minimumStock Decimal            @default(0) @db.Decimal(10, 3)
+
+  transactions StockTransaction[]
+
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  @@map("ingredients")
+}
+
+// ==========================
+// STOCK TRANSACTIONS
+// ==========================
+
+model StockTransaction {
+  id           String               @id @default(uuid()) @db.Uuid
+
+  ingredientId String               @db.Uuid
+  ingredient   Ingredient           @relation(fields: [ingredientId], references: [id])
+
+  quantity     Decimal              @db.Decimal(10, 3)
+  type         StockTransactionType
+  note         String?
+
+  createdAt    DateTime             @default(now())
+
+  @@index([ingredientId])
+  @@index([type])
+  @@map("stock_transactions")
+}
+
+
